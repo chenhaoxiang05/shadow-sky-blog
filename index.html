@@ -381,6 +381,8 @@
       gap: 10px;
     }
 
+    .cmd-trigger svg { display: none; }
+
     .pill-btn {
       display: inline-flex;
       align-items: center;
@@ -2531,6 +2533,7 @@
     }
 
     .cmd-input {
+      min-width: 0;
       flex: 1;
       font-size: 15px;
       color: var(--ink-light);
@@ -2551,8 +2554,9 @@
     }
 
     .cmd-list {
-      max-height: 360px;
+      max-height: min(360px, 100dvh - 112px);
       overflow-y: auto;
+      overscroll-behavior: contain;
       padding: 8px;
       display: flex;
       flex-direction: column;
@@ -2571,7 +2575,10 @@
       transition: background-color 0.16s ease, color 0.16s ease;
     }
 
-    .cmd-item:hover,
+    .cmd-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
     .cmd-item.is-selected {
       background: rgba(255, 30, 66, 0.16);
       color: #ffffff;
@@ -2730,8 +2737,17 @@
       .nav-actions {
         gap: 6px;
       }
-      .cmd-trigger {
+      .cmd-trigger span, .cmd-input-row > span {
         display: none;
+      }
+      .cmd-trigger svg {
+        display: block;
+      }
+      .cmd-input {
+        font-size: 16px;
+      }
+      .cmd-input-row {
+        padding: 14px;
       }
       .sound-text {
         display: none;
@@ -2783,6 +2799,11 @@
       }
     }
 
+    @media (max-width: 360px) {
+      .brand > span:last-child { display: none; }
+      .navbar .pill-btn { padding: 9px 12px; }
+    }
+
     :focus-visible {
       outline: 3px solid var(--crimson);
       outline-offset: 3px;
@@ -2790,6 +2811,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
+      .hero-hint { visibility: hidden; }
       .preloader, .floating-preview, .cursor-ring, .cursor-dot { display: none !important; }
       *, *::before, *::after {
         animation: none !important;
@@ -2824,7 +2846,7 @@
 
   <!-- Top Minimal Architectural Navbar -->
   <header class="navbar" id="navbar">
-    <a href="#hero" class="brand" data-cursor="TOP">
+    <a href="#hero" class="brand" aria-label="ShadowSky 首页" data-cursor="TOP">
       <span class="brand-emblem">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="8" />
@@ -2843,8 +2865,11 @@
     </nav>
 
     <div class="nav-actions">
-      <button type="button" class="pill-btn cmd-trigger" id="open-cmd-btn" data-cursor="CMD" title="打开快捷命令面板 (⌘K / Ctrl+K)">
+      <button type="button" class="pill-btn cmd-trigger" id="open-cmd-btn" aria-label="搜索文章和命令" aria-haspopup="dialog" data-cursor="CMD" title="打开快捷命令面板 (⌘K / Ctrl+K)">
         <span>⌘K</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+        </svg>
       </button>
       <button type="button" class="pill-btn" id="sound-toggle" data-cursor="AUDIO" aria-pressed="false" title="Toggle Web Audio Synth">
         <span id="sound-dot">♪</span>
@@ -3146,7 +3171,7 @@
   <div class="drawer-backdrop" id="backdrop"></div>
 
   <!-- Slide-Over Article Reader Drawer -->
-  <aside class="reader-drawer" id="reader-drawer" role="dialog" aria-modal="true" aria-labelledby="reader-title">
+  <aside class="reader-drawer" id="reader-drawer" role="dialog" aria-modal="true" inert aria-labelledby="reader-title">
     <div class="reader-progress" id="reader-progress"></div>
     <div class="reader-topbar">
       <span class="reader-meta-pill" id="reader-topbar-meta">SHADOWSKY // ARCHIVE</span>
@@ -3188,7 +3213,7 @@
   </aside>
 
   <!-- Live Draft Composer Modal -->
-  <div class="modal" id="composer-modal" role="dialog" aria-modal="true" aria-labelledby="composer-heading">
+  <div class="modal" id="composer-modal" role="dialog" aria-modal="true" inert aria-labelledby="composer-heading">
     <div class="modal-card">
       <div class="modal-head">
         <div>
@@ -3252,14 +3277,14 @@
   </nav>
 
   <!-- Command Palette Modal (⌘K / Ctrl+K) -->
-  <div class="modal" id="cmd-modal" role="dialog" aria-modal="true" aria-labelledby="cmd-input">
+  <div class="modal" id="cmd-modal" role="dialog" aria-modal="true" inert aria-label="快捷命令">
     <div class="cmd-card">
       <div class="cmd-input-row">
         <span>⌘K //</span>
-        <input type="text" class="cmd-input" id="cmd-input" placeholder="搜索文章、切换图腾、筛选成员或执行操作..." autocomplete="off" />
+        <input type="text" class="cmd-input" id="cmd-input" role="combobox" aria-label="搜索命令和文章" aria-controls="cmd-list" aria-expanded="false" aria-autocomplete="list" placeholder="搜索文章、切换图腾、筛选成员或执行操作..." autocomplete="off" />
         <button type="button" class="cmd-esc" id="cmd-close">ESC</button>
       </div>
-      <div class="cmd-list" id="cmd-list"></div>
+      <div class="cmd-list" id="cmd-list" role="listbox" aria-label="匹配结果"></div>
     </div>
   </div>
 
@@ -4567,7 +4592,7 @@ tailscale serve https / http://localhost:8765
           } else {
             featuredBento.style.display = "grid";
             featuredBento.innerHTML = picks.map((p) => `
-              <article class="bento-card" data-open-post="${escapeHTML(p.id)}" data-cursor="READ">
+              <article class="bento-card" tabindex="0" role="button" aria-haspopup="dialog" data-open-post="${escapeHTML(p.id)}" data-cursor="READ">
                 <div class="bento-cover">
                   ${generatePostCoverSVG(p)}
                   <span class="bento-badge">${escapeHTML(p.cat)}</span>
@@ -4599,7 +4624,7 @@ tailscale serve https / http://localhost:8765
             archiveList.innerHTML = `<div class="empty-state">没有找到匹配的群聊档案 · TRY CLEARING FILTERS OR SEARCH</div>`;
           } else {
             archiveList.innerHTML = filtered.map((p, idx) => `
-              <div class="archive-row" data-open-post="${escapeHTML(p.id)}" data-cursor="READ">
+              <div class="archive-row" tabindex="0" role="button" aria-haspopup="dialog" data-open-post="${escapeHTML(p.id)}" data-cursor="READ">
                 <span class="row-index">${String(idx + 1).padStart(2, "0")}</span>
                 <div class="row-main">
                   <div class="row-title">${escapeHTML(p.title)}</div>
@@ -4679,7 +4704,14 @@ tailscale serve https / http://localhost:8765
       function bindPostOpenTriggers() {
         document.querySelectorAll("[data-open-post]").forEach((el) => {
           el.addEventListener("click", () => {
+            el.focus({ preventScroll: true });
             openReader(el.dataset.openPost);
+          });
+          el.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              if (!event.repeat) el.click();
+            }
           });
 
           if (finePointer && el.classList.contains("archive-row") && floatingPreview) {
@@ -5097,9 +5129,7 @@ tailscale serve https / http://localhost:8765
         readerScroll.scrollTop = 0;
         readerProgress.style.width = "0%";
 
-        backdrop.classList.add("is-open");
-        readerDrawer.classList.add("is-open");
-        document.body.style.overflow = "hidden";
+        showOverlay(readerDrawer, document.getElementById("reader-close"));
         playTone(440, 0.08, "triangle", 0.025);
       }
 
@@ -5109,13 +5139,39 @@ tailscale serve https / http://localhost:8765
       let cmdItems = [];
       let cmdSelectedIdx = 0;
 
+      const pageRegions = document.querySelectorAll("body > header, body > main, .telemetry-rail, .mobile-dock");
+      let activeOverlay = null;
+      let returnFocus = null;
+
+      function showOverlay(dialog, initialFocus) {
+        if (!activeOverlay) returnFocus = document.activeElement;
+        activeOverlay = dialog;
+        pageRegions.forEach(region => region.inert = true);
+        backdrop.classList.add("is-open");
+        dialog.inert = false;
+        dialog.classList.add("is-open");
+        document.body.style.overflow = "hidden";
+        initialFocus.focus({ preventScroll: true });
+      }
+
       function closeOverlays() {
+        if (!activeOverlay) return;
         const hadPost = Boolean(state.openPostId);
-        readerDrawer.classList.remove("is-open");
-        composerModal.classList.remove("is-open");
-        cmdModal?.classList.remove("is-open");
+        activeOverlay.classList.remove("is-open");
+        activeOverlay.inert = true;
+        activeOverlay = null;
+        cmdInput.setAttribute("aria-expanded", "false");
         backdrop.classList.remove("is-open");
         document.body.style.overflow = "";
+        pageRegions.forEach(region => region.inert = false);
+        // Liking a post rebuilds the cards while the reader is open.
+        if (returnFocus?.dataset.openPost && !returnFocus.isConnected) {
+          const list = returnFocus.classList.contains("archive-row") ? archiveList : featuredBento;
+          const postId = returnFocus.dataset.openPost;
+          returnFocus = [...list.querySelectorAll("[data-open-post]")].find(el => el.dataset.openPost === postId);
+        }
+        returnFocus?.focus({ preventScroll: true });
+        returnFocus = null;
         state.openPostId = null;
         resetCursorLabel();
         if (hadPost && window.location.hash.startsWith("#post=")) {
@@ -5204,11 +5260,7 @@ tailscale serve https / http://localhost:8765
           title: "New Post / 发布新文章 (+ 投稿)",
           sub: "Open live post composer modal",
           badge: "ACTION",
-          run: () => {
-            backdrop.classList.add("is-open");
-            composerModal.classList.add("is-open");
-            document.body.style.overflow = "hidden";
-          }
+          run: openComposer
         });
         list.push({
           title: state.soundOn ? "Mute Web Audio Synth (SOUND: OFF)" : "Enable Web Audio Synth (SOUND: ON)",
@@ -5226,14 +5278,15 @@ tailscale serve https / http://localhost:8765
         cmdItems = q
           ? catalog.filter((it) => `${it.title} ${it.sub} ${it.badge}`.toLowerCase().includes(q))
           : catalog;
-        if (cmdSelectedIdx >= cmdItems.length) cmdSelectedIdx = Math.max(0, cmdItems.length - 1);
+        cmdList.scrollTop = 0;
+        cmdInput.removeAttribute("aria-activedescendant");
 
         if (cmdItems.length === 0) {
           cmdList.innerHTML = `<div style="padding:20px;text-align:center;font-family:var(--font-mono);font-size:12px;color:var(--ink-muted);">NO MATCHING COMMAND OR POST</div>`;
           return;
         }
         cmdList.innerHTML = cmdItems.map((it, idx) => `
-          <button type="button" class="cmd-item ${idx === cmdSelectedIdx ? "is-selected" : ""}" data-cmd-idx="${idx}">
+          <button type="button" class="cmd-item" role="option" tabindex="-1" aria-selected="false" id="cmd-option-${idx}" data-cmd-idx="${idx}">
             <div class="cmd-item-main">
               <span class="cmd-item-title">${escapeHTML(it.title)}</span>
               <span class="cmd-item-sub">${escapeHTML(it.sub)}</span>
@@ -5242,6 +5295,7 @@ tailscale serve https / http://localhost:8765
           </button>
         `).join("");
 
+        selectCommand(0);
         cmdList.querySelectorAll("[data-cmd-idx]").forEach((btn) => {
           btn.addEventListener("click", () => {
             const idx = Number(btn.dataset.cmdIdx);
@@ -5252,26 +5306,44 @@ tailscale serve https / http://localhost:8765
         });
       }
 
+      function selectCommand(index) {
+        if (!cmdItems.length) return;
+        const previous = cmdList.children[cmdSelectedIdx];
+        previous?.classList.remove("is-selected");
+        previous?.setAttribute("aria-selected", "false");
+        cmdSelectedIdx = Math.max(0, Math.min(index, cmdItems.length - 1));
+        const next = cmdList.children[cmdSelectedIdx];
+        next.classList.add("is-selected");
+        next.setAttribute("aria-selected", "true");
+        cmdInput.setAttribute("aria-activedescendant", next.id);
+        next.scrollIntoView({ block: "nearest", behavior: "instant" });
+      }
+
       function openCmdPalette() {
         closeOverlays();
         resetCursorLabel();
-        if (cmdInput) cmdInput.value = "";
-        cmdSelectedIdx = 0;
+        cmdInput.value = "";
+        cmdInput.setAttribute("aria-expanded", "true");
+        showOverlay(cmdModal, cmdInput);
         renderCmdList();
-        backdrop.classList.add("is-open");
-        cmdModal?.classList.add("is-open");
-        document.body.style.overflow = "hidden";
-        setTimeout(() => cmdInput?.focus(), 40);
       }
 
       document.getElementById("open-cmd-btn")?.addEventListener("click", openCmdPalette);
       document.getElementById("cmd-close")?.addEventListener("click", closeOverlays);
-      cmdInput?.addEventListener("input", () => {
-        cmdSelectedIdx = 0;
-        renderCmdList();
-      });
+      cmdInput.addEventListener("input", renderCmdList);
 
       document.addEventListener("keydown", (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (activeOverlay && e.key === "Tab") {
+          const controls = [...activeOverlay.querySelectorAll("button, input, textarea, select, a[href]")]
+            .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+          const first = controls[0], last = controls[controls.length - 1];
+          if (e.shiftKey ? document.activeElement === first : document.activeElement === last) {
+            e.preventDefault();
+            (e.shiftKey ? last : first).focus();
+          }
+          return;
+        }
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
           e.preventDefault();
           if (cmdModal?.classList.contains("is-open")) closeOverlays();
@@ -5282,15 +5354,10 @@ tailscale serve https / http://localhost:8765
           closeOverlays();
           return;
         }
-        if (cmdModal?.classList.contains("is-open")) {
-          if (e.key === "ArrowDown") {
+        if (activeOverlay === cmdModal && e.target === cmdInput) {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
-            cmdSelectedIdx = Math.min(cmdItems.length - 1, cmdSelectedIdx + 1);
-            renderCmdList();
-          } else if (e.key === "ArrowUp") {
-            e.preventDefault();
-            cmdSelectedIdx = Math.max(0, cmdSelectedIdx - 1);
-            renderCmdList();
+            selectCommand(cmdSelectedIdx + (e.key === "ArrowDown" ? 1 : -1));
           } else if (e.key === "Enter" && cmdItems[cmdSelectedIdx]) {
             e.preventDefault();
             const chosen = cmdItems[cmdSelectedIdx];
@@ -5360,12 +5427,11 @@ tailscale serve https / http://localhost:8765
         authorSelect.innerHTML = CREW.map((c) => `<option value="${escapeHTML(c.name)}">${escapeHTML(c.name)} · ${escapeHTML(c.role.split("·")[0].trim())}</option>`).join("");
       }
 
-      document.getElementById("open-composer")?.addEventListener("click", () => {
+      function openComposer() {
         closeOverlays();
-        backdrop.classList.add("is-open");
-        composerModal.classList.add("is-open");
-        document.body.style.overflow = "hidden";
-      });
+        showOverlay(composerModal, document.getElementById("post-title-in"));
+      }
+      document.getElementById("open-composer")?.addEventListener("click", openComposer);
 
       document.getElementById("composer-close")?.addEventListener("click", closeOverlays);
       document.getElementById("composer-cancel")?.addEventListener("click", closeOverlays);
@@ -5509,8 +5575,8 @@ tailscale serve https / http://localhost:8765
 
       /* Auto-open deep-linked article if URL contains #post=<id> */
       if (window.location.hash.startsWith("#post=")) {
-        const linkedId = decodeURIComponent(window.location.hash.slice(6));
-        setTimeout(() => openReader(linkedId), 260);
+        const linkedId = new URLSearchParams(window.location.hash.slice(1)).get("post");
+        if (linkedId) openReader(linkedId);
       }
 
       /* Non-blocking Typography Upgrade (never delays initial load) */
