@@ -2804,6 +2804,23 @@
       .navbar .pill-btn { padding: 9px 12px; }
     }
 
+    .storage-notice:not(:empty) {
+      position: fixed;
+      z-index: 9700;
+      bottom: max(72px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100vw - 32px);
+      padding: 12px 18px;
+      border: 1px solid var(--crimson);
+      border-radius: 12px;
+      color: var(--ink-light);
+      background: var(--bg-void);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
     :focus-visible {
       outline: 3px solid var(--crimson);
       outline-offset: 3px;
@@ -3167,6 +3184,8 @@
     <div class="floating-preview-quote" id="floating-preview-quote"></div>
   </div>
 
+  <div class="storage-notice" id="storage-notice" role="alert"></div>
+
   <!-- Shared Backdrop -->
   <div class="drawer-backdrop" id="backdrop"></div>
 
@@ -3218,12 +3237,13 @@
       <div class="modal-head">
         <div>
           <div class="eyebrow">NEW TRANSMISSION</div>
-          <h3 id="composer-heading" style="font-family: var(--font-display); font-size: 1.5rem; margin-top: 4px;">发布新文章到 ShadowSky</h3>
+          <h3 id="composer-heading" style="font-family: var(--font-display); font-size: 1.5rem; margin-top: 4px;">写入本机档案</h3>
         </div>
         <button type="button" class="text-link-btn" id="composer-close" data-cursor="CLOSE">× CLOSE</button>
       </div>
 
       <form class="modal-form" id="composer-form">
+        <p style="font-size:13px;color:var(--ink-muted)">文章仅保存在当前浏览器，其他访客看不到。保存后可在阅读页复制 JSON 备份。</p>
         <div class="dark-field">
           <label for="post-title-in">ARTICLE TITLE // 标题</label>
           <input type="text" id="post-title-in" class="dark-input" placeholder="例如：我们在群里搭了一个 404 宇宙电台" required />
@@ -3262,7 +3282,7 @@
 
         <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:4px;">
           <button type="button" class="text-link-btn" id="composer-cancel">CANCEL</button>
-          <button type="submit" class="btn-primary" data-cursor="PUBLISH">PUBLISH TO ARCHIVE ↗</button>
+          <button type="submit" class="btn-primary" data-cursor="SAVE">保存到本机 ↗</button>
         </div>
       </form>
     </div>
@@ -3746,10 +3766,25 @@ tailscale serve https / http://localhost:8765
         }
       }
 
-      function saveJSON(key, val) {
+      const storageNotice = document.getElementById("storage-notice");
+      let noticeTimer;
+      function showNotice(message) {
+        clearTimeout(noticeTimer);
+        storageNotice.textContent = message;
+        noticeTimer = setTimeout(() => storageNotice.textContent = "", 6000);
+      }
+
+      // Keep both the rendered archive and the form intact on quota/permission errors.
+      function saveLocal(field, next) {
         try {
-          localStorage.setItem(key, JSON.stringify(val));
-        } catch { /* ignore quota issues */ }
+          localStorage.setItem(STORAGE_KEYS[field], JSON.stringify(next));
+        } catch {
+          showNotice("未能保存。请先复制输入内容，再检查浏览器的存储权限和可用空间。");
+          return false;
+        }
+        state[field] = next;
+        storageNotice.textContent = "";
+        return true;
       }
 
       const state = {
@@ -4926,8 +4961,7 @@ tailscale serve https / http://localhost:8765
 
         const now = new Date();
         const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-        state.signals.unshift({ time, handle, msg });
-        saveJSON(STORAGE_KEYS.signals, state.signals);
+        if (!saveLocal("signals", [{ time, handle, msg }, ...state.signals])) return;
         msgIn.value = "";
         renderSignals();
         playTone(660, 0.12, "sine", 0.04);
@@ -5184,6 +5218,10 @@ tailscale serve https / http://localhost:8765
       document.getElementById("reader-share")?.addEventListener("click", async (e) => {
         if (!state.openPostId) return;
         const btn = e.currentTarget;
+        if (!DEFAULT_POSTS.some(post => post.id === state.openPostId)) {
+          showNotice("这篇文章只保存在本机。请用 JSON 按钮复制文章内容。");
+          return;
+        }
         const url = `${window.location.origin}${window.location.pathname}#post=${encodeURIComponent(state.openPostId)}`;
         try {
           await navigator.clipboard.writeText(url);
@@ -5203,7 +5241,7 @@ tailscale serve https / http://localhost:8765
           await navigator.clipboard.writeText(JSON.stringify(post, null, 2));
           btn.textContent = "JSON COPIED ✓";
         } catch {
-          btn.textContent = "READY";
+          showNotice("复制失败，请允许浏览器访问剪贴板后重试。");
         }
         setTimeout(() => (btn.textContent = "JSON"), 1600);
       });
@@ -5257,7 +5295,7 @@ tailscale serve https / http://localhost:8765
           });
         });
         list.push({
-          title: "New Post / 发布新文章 (+ 投稿)",
+          title: "New Post / 新文章存到本机 (+ 投稿)",
           sub: "Open live post composer modal",
           badge: "ACTION",
           run: openComposer
@@ -5370,8 +5408,8 @@ tailscale serve https / http://localhost:8765
       /* Resonance Like + Particle Burst */
       document.getElementById("like-btn")?.addEventListener("click", (e) => {
         if (!state.openPostId) return;
-        state.likes[state.openPostId] = (state.likes[state.openPostId] || 0) + 1;
-        saveJSON(STORAGE_KEYS.likes, state.likes);
+        const count = (state.likes[state.openPostId] || 0) + 1;
+        if (!saveLocal("likes", { ...state.likes, [state.openPostId]: count })) return;
 
         const post = state.posts.find((p) => p.id === state.openPostId);
         if (post) {
@@ -5413,9 +5451,8 @@ tailscale serve https / http://localhost:8765
 
         const now = new Date();
         const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-        if (!state.comments[state.openPostId]) state.comments[state.openPostId] = [];
-        state.comments[state.openPostId].push({ author, time, text });
-        saveJSON(STORAGE_KEYS.comments, state.comments);
+        const comments = [...(state.comments[state.openPostId] || []), { author, time, text }];
+        if (!saveLocal("comments", { ...state.comments, [state.openPostId]: comments })) return;
         document.getElementById("comment-text").value = "";
         renderComments(state.openPostId);
         playTone(580, 0.1, "sine", 0.03);
@@ -5467,8 +5504,10 @@ tailscale serve https / http://localhost:8765
           body
         };
 
-        state.posts.unshift(newPost);
-        saveJSON(STORAGE_KEYS.posts, state.posts);
+        if (!saveLocal("posts", [newPost, ...state.posts])) return;
+        state.filterAuthor = null;
+        state.searchQuery = "";
+        if (searchInput) searchInput.value = "";
         e.target.reset();
         closeOverlays();
         setCategoryFilter("ALL");
@@ -5492,7 +5531,13 @@ tailscale serve https / http://localhost:8765
       });
 
       document.getElementById("reset-demo-btn")?.addEventListener("click", () => {
-        Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
+        if (!window.confirm("清除当前浏览器中保存的投稿、评论、点赞和信号？此操作无法撤销。")) return;
+        try {
+          Object.values(STORAGE_KEYS).forEach(key => localStorage.removeItem(key));
+        } catch {
+          showNotice("未能清除本机数据，请检查浏览器的存储权限。");
+          return;
+        }
         state.posts = structuredClone(DEFAULT_POSTS);
         state.likes = {};
         state.comments = {};
