@@ -2783,9 +2783,16 @@
       }
     }
 
+    :focus-visible {
+      outline: 3px solid var(--crimson);
+      outline-offset: 3px;
+    }
+
     @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .preloader, .floating-preview, .cursor-ring, .cursor-dot { display: none !important; }
       *, *::before, *::after {
-        animation-duration: 0.01ms !important;
+        animation: none !important;
         transition-duration: 0.01ms !important;
       }
     }
@@ -3941,6 +3948,40 @@ tailscale serve https / http://localhost:8765
       /* ============================================================
          5. PRELOADER & CLOCK TELEMETRY
          ============================================================ */
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      // One frame at a time per visible canvas. In reduced motion, keep a
+      // still frame and repaint only when the canvas needs to be resized.
+      function observeCanvas(section, resize, draw) {
+        let visible = false;
+        let frame = null;
+
+        function render(now) {
+          frame = null;
+          draw(now);
+          if (!reducedMotion.matches) frame = requestAnimationFrame(render);
+        }
+
+        function refresh() {
+          if (frame !== null) cancelAnimationFrame(frame);
+          frame = null;
+          if (visible && !document.hidden) frame = requestAnimationFrame(render);
+        }
+
+        const observer = new IntersectionObserver((entries) => {
+          visible = entries[entries.length - 1].isIntersecting;
+          refresh();
+        });
+        observer.observe(section);
+        const sizes = new ResizeObserver(() => {
+          resize();
+          refresh();
+        });
+        sizes.observe(section);
+        reducedMotion.addEventListener("change", refresh);
+        document.addEventListener("visibilitychange", refresh);
+      }
+
       const preloader = document.getElementById("preloader");
       const preloaderPct = document.getElementById("preloader-pct");
       const preloaderFill = document.getElementById("preloader-fill");
@@ -3950,7 +3991,9 @@ tailscale serve https / http://localhost:8765
         preloader.classList.add("is-done");
       }
 
-      if (preloader) {
+      if (reducedMotion.matches) {
+        finishPreloader();
+      } else if (preloader) {
         let pct = 0;
         const start = performance.now();
         const duration = 980;
@@ -3978,8 +4021,16 @@ tailscale serve https / http://localhost:8765
           clockEl.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} LOCAL`;
         }
       }
-      updateClock();
-      setInterval(updateClock, 1000);
+      let clockTimer;
+      function syncClock() {
+        clearInterval(clockTimer);
+        if (!document.hidden) {
+          updateClock();
+          clockTimer = setInterval(updateClock, 1000);
+        }
+      }
+      document.addEventListener("visibilitychange", syncClock);
+      syncClock();
 
       /* ============================================================
          6. CUSTOM DUAL-LAYER MAGNETIC CURSOR
@@ -3995,12 +4046,24 @@ tailscale serve https / http://localhost:8765
       }
 
       if (finePointer && dotEl && ringEl) {
-        document.body.classList.add("custom-cursor-ready");
+        let cursorFrame = null;
+        function syncCursor() {
+          document.body.classList.toggle("custom-cursor-ready", !reducedMotion.matches);
+          if (reducedMotion.matches) {
+            visible = false;
+            dotEl.style.opacity = ringEl.style.opacity = "0";
+            document.querySelectorAll("[data-magnetic], #totem-reticle").forEach(el => el.style.transform = "");
+          }
+        }
         let mx = -100, my = -100;
         let rx = -100, ry = -100;
         let visible = false;
+        syncCursor();
+        reducedMotion.addEventListener("change", syncCursor);
 
         window.addEventListener("mousemove", (e) => {
+          if (reducedMotion.matches) return;
+          if (cursorFrame === null) cursorFrame = requestAnimationFrame(renderCursor);
           mx = e.clientX;
           my = e.clientY;
           if (!visible) {
@@ -4030,16 +4093,20 @@ tailscale serve https / http://localhost:8765
         });
 
         function renderCursor() {
+          cursorFrame = null;
+          if (!visible || reducedMotion.matches) return;
           rx += (mx - rx) * 0.18;
           ry += (my - ry) * 0.18;
           ringEl.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
-          requestAnimationFrame(renderCursor);
+          if (Math.abs(mx - rx) + Math.abs(my - ry) > 0.1) {
+            cursorFrame = requestAnimationFrame(renderCursor);
+          }
         }
-        requestAnimationFrame(renderCursor);
 
         /* Magnetic Buttons */
         document.querySelectorAll("[data-magnetic]").forEach((el) => {
           el.addEventListener("mousemove", (e) => {
+            if (reducedMotion.matches) return;
             const rect = el.getBoundingClientRect();
             const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.28;
             const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.28;
@@ -4061,7 +4128,6 @@ tailscale serve https / http://localhost:8765
       if (vortexCanvas && heroSection) {
         const ctx = vortexCanvas.getContext("2d");
         let vw = 0, vh = 0, dpr = 1;
-        let isVortexVisible = true;
         let targetOffsetX = 0, targetOffsetY = 0;
         let offsetX = 0, offsetY = 0;
         let pulseWave = 0;
@@ -4084,9 +4150,6 @@ tailscale serve https / http://localhost:8765
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
 
-        resizeVortex();
-        window.addEventListener("resize", resizeVortex);
-
         heroSection.addEventListener("mousemove", (e) => {
           const rect = heroSection.getBoundingClientRect();
           const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -4101,21 +4164,19 @@ tailscale serve https / http://localhost:8765
           playTone(120, 0.28, "sine", 0.05);
         });
 
-        const vortexObs = new IntersectionObserver((entries) => {
-          isVortexVisible = entries[0].isIntersecting;
-        }, { threshold: 0.02 });
-        vortexObs.observe(heroSection);
-
         let lastTime = performance.now();
         let frameCount = 0;
         let fpsTimer = lastTime;
 
         function drawVortex(now) {
-          requestAnimationFrame(drawVortex);
-          if (!isVortexVisible) return;
-
+          if (now - lastTime > 500) {
+            frameCount = 0;
+            fpsTimer = now;
+          }
           frameCount++;
-          if (now - fpsTimer > 800 && heroFpsEl) {
+          if (reducedMotion.matches && heroFpsEl) {
+            heroFpsEl.textContent = "STILL · VORTEX";
+          } else if (now - fpsTimer > 800 && heroFpsEl) {
             const fps = Math.round((frameCount * 1000) / (now - fpsTimer));
             heroFpsEl.textContent = `${fps} FPS · VORTEX`;
             frameCount = 0;
@@ -4263,7 +4324,7 @@ tailscale serve https / http://localhost:8765
           ctx.stroke();
         }
 
-        requestAnimationFrame(drawVortex);
+        observeCanvas(heroSection, resizeVortex, drawVortex);
       }
 
       /* ============================================================
@@ -4391,6 +4452,7 @@ tailscale serve https / http://localhost:8765
       if (totemReticle) {
         totemReticle.addEventListener("click", triggerShatter);
         totemReticle.addEventListener("mousemove", (e) => {
+          if (reducedMotion.matches) return;
           const r = totemReticle.getBoundingClientRect();
           const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
           const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
@@ -4431,14 +4493,14 @@ tailscale serve https / http://localhost:8765
       });
 
       document.getElementById("hero-morph-jump")?.addEventListener("click", () => {
-        document.getElementById("totem")?.scrollIntoView({ behavior: "smooth" });
+        document.getElementById("totem")?.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
         setTimeout(triggerShatter, 420);
       });
 
       document.getElementById("filter-realm-btn")?.addEventListener("click", () => {
         const realmCat = TOTEMS[state.activeTotem]?.cat || "ALL";
         setCategoryFilter(realmCat);
-        document.getElementById("chronicles")?.scrollIntoView({ behavior: "smooth" });
+        document.getElementById("chronicles")?.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
       });
 
       /* ============================================================
@@ -4489,6 +4551,7 @@ tailscale serve https / http://localhost:8765
       }
 
       function renderChronicles() {
+        hidePreview();
         renderAuthorChip();
         const filtered = getFilteredPosts();
         if (postCounter) {
@@ -4586,21 +4649,32 @@ tailscale serve https / http://localhost:8765
       /* Floating Damped Preview Card on Archive Row Hover */
       let fpTargetX = 0, fpTargetY = 0, fpX = 0, fpY = 0, fpActive = false;
 
-      if (finePointer && floatingPreview) {
-        function animateFloatingPreview() {
-          if (fpActive) {
-            const vx = fpTargetX - fpX;
-            fpX += vx * 0.16;
-            fpY += (fpTargetY - fpY) * 0.16;
-            const rot = Math.max(-6, Math.min(6, vx * 0.1));
-            const left = Math.max(16, Math.min(window.innerWidth - 304, fpX + 36));
-            const top = Math.max(76, Math.min(window.innerHeight - 238, fpY - 88));
-            floatingPreview.style.transform = `translate3d(${left}px, ${top}px, 0) rotate(${rot.toFixed(2)}deg)`;
-          }
-          requestAnimationFrame(animateFloatingPreview);
-        }
-        requestAnimationFrame(animateFloatingPreview);
+      let previewFrame = null;
+
+      function hidePreview() {
+        fpActive = false;
+        floatingPreview?.classList.remove("is-visible");
       }
+
+      function queuePreview() {
+        if (previewFrame === null) previewFrame = requestAnimationFrame(animateFloatingPreview);
+      }
+
+      function animateFloatingPreview() {
+        previewFrame = null;
+        if (!fpActive || reducedMotion.matches) return;
+        const vx = fpTargetX - fpX;
+        const vy = fpTargetY - fpY;
+        fpX += vx * 0.16;
+        fpY += vy * 0.16;
+        const moving = Math.abs(vx) + Math.abs(vy) > 0.1;
+        const rot = moving ? Math.max(-6, Math.min(6, vx * 0.1)) : 0;
+        const left = Math.max(16, Math.min(window.innerWidth - 304, fpX + 36));
+        const top = Math.max(76, Math.min(window.innerHeight - 238, fpY - 88));
+        floatingPreview.style.transform = `translate3d(${left}px, ${top}px, 0) rotate(${rot.toFixed(2)}deg)`;
+        if (moving) queuePreview();
+      }
+      reducedMotion.addEventListener("change", hidePreview);
 
       function bindPostOpenTriggers() {
         document.querySelectorAll("[data-open-post]").forEach((el) => {
@@ -4611,8 +4685,9 @@ tailscale serve https / http://localhost:8765
           if (finePointer && el.classList.contains("archive-row") && floatingPreview) {
             el.addEventListener("mouseenter", (e) => {
               const post = state.posts.find((p) => p.id === el.dataset.openPost);
-              if (!post) return;
+              if (!post || reducedMotion.matches) return;
               fpActive = true;
+              queuePreview();
               fpTargetX = fpX = e.clientX;
               fpTargetY = fpY = e.clientY;
               floatingPreviewArt.innerHTML = generatePostCoverSVG(post);
@@ -4622,11 +4697,9 @@ tailscale serve https / http://localhost:8765
             el.addEventListener("mousemove", (e) => {
               fpTargetX = e.clientX;
               fpTargetY = e.clientY;
+              if (fpActive) queuePreview();
             });
-            el.addEventListener("mouseleave", () => {
-              fpActive = false;
-              floatingPreview.classList.remove("is-visible");
-            });
+            el.addEventListener("mouseleave", hidePreview);
           }
         });
       }
@@ -4640,7 +4713,6 @@ tailscale serve https / http://localhost:8765
       if (wavesCanvas && signalSection) {
         const wCtx = wavesCanvas.getContext("2d");
         let ww = 0, wh = 0, wDpr = 1;
-        let wavesVisible = false;
         const linesCount = 36;
         const ptsPerLine = 48;
         const grid = [];
@@ -4668,8 +4740,6 @@ tailscale serve https / http://localhost:8765
         }
 
         initWavesGrid();
-        resizeWaves();
-        window.addEventListener("resize", resizeWaves);
 
         signalSection.addEventListener("mousemove", (e) => {
           const r = signalSection.getBoundingClientRect();
@@ -4689,6 +4759,7 @@ tailscale serve https / http://localhost:8765
         signalSection.addEventListener("click", (e) => {
           if (e.target.closest("input, button, form")) return;
           const r = signalSection.getBoundingClientRect();
+          if (reducedMotion.matches) return;
           ripples.push({
             x: e.clientX - r.left,
             y: e.clientY - r.top,
@@ -4698,15 +4769,7 @@ tailscale serve https / http://localhost:8765
           playTone(320, 0.16, "triangle", 0.03);
         });
 
-        const wavesObs = new IntersectionObserver((entries) => {
-          wavesVisible = entries[0].isIntersecting;
-        }, { threshold: 0.02 });
-        wavesObs.observe(signalSection);
-
         function drawWaves(now) {
-          requestAnimationFrame(drawWaves);
-          if (!wavesVisible) return;
-
           wCtx.clearRect(0, 0, ww, wh);
           const t = now * 0.0011;
 
@@ -4785,7 +4848,7 @@ tailscale serve https / http://localhost:8765
           pointer.vx *= 0.85;
           pointer.vy *= 0.85;
         }
-        requestAnimationFrame(drawWaves);
+        observeCanvas(signalSection, resizeWaves, drawWaves);
       }
 
       /* Marquee & Signal Log Rendering */
@@ -4875,7 +4938,7 @@ tailscale serve https / http://localhost:8765
           card.addEventListener("click", () => {
             state.filterAuthor = card.dataset.crewFilter;
             setCategoryFilter("ALL");
-            document.getElementById("chronicles")?.scrollIntoView({ behavior: "smooth" });
+            document.getElementById("chronicles")?.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
           });
         });
       }
@@ -4982,10 +5045,7 @@ tailscale serve https / http://localhost:8765
         const post = state.posts[idx];
         state.openPostId = postId;
         resetCursorLabel();
-        if (floatingPreview) {
-          fpActive = false;
-          floatingPreview.classList.remove("is-visible");
-        }
+        hidePreview();
         try {
           history.replaceState(null, "", `#post=${encodeURIComponent(postId)}`);
         } catch { /* ignore */ }
@@ -5124,7 +5184,7 @@ tailscale serve https / http://localhost:8765
             badge: "TOTEM",
             run: () => {
               applyTotem(t.key);
-              document.getElementById("totem")?.scrollIntoView({ behavior: "smooth" });
+              document.getElementById("totem")?.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
             }
           });
         });
@@ -5136,7 +5196,7 @@ tailscale serve https / http://localhost:8765
             run: () => {
               state.filterAuthor = m.name;
               setCategoryFilter("ALL");
-              document.getElementById("chronicles")?.scrollIntoView({ behavior: "smooth" });
+              document.getElementById("chronicles")?.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
             }
           });
         });
@@ -5253,6 +5313,7 @@ tailscale serve https / http://localhost:8765
         renderChronicles();
         playTone(740, 0.14, "sine", 0.045);
 
+        if (reducedMotion.matches) return;
         const rect = e.currentTarget.getBoundingClientRect();
         const ox = rect.left + rect.width / 2;
         const oy = rect.top + rect.height / 2;
@@ -5346,7 +5407,7 @@ tailscale serve https / http://localhost:8765
         closeOverlays();
         setCategoryFilter("ALL");
         renderCrew();
-        document.getElementById("chronicles")?.scrollIntoView({ behavior: "smooth" });
+        document.getElementById("chronicles")?.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
         playMorphChord();
       });
 
@@ -5392,7 +5453,7 @@ tailscale serve https / http://localhost:8765
       railDots.forEach((dot) => {
         dot.addEventListener("click", () => {
           const target = document.querySelector(dot.dataset.jump);
-          target?.scrollIntoView({ behavior: "smooth" });
+          target?.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
         });
       });
 
