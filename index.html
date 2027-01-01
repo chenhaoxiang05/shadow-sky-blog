@@ -381,6 +381,8 @@
       gap: 10px;
     }
 
+    .cmd-trigger svg { display: none; }
+
     .pill-btn {
       display: inline-flex;
       align-items: center;
@@ -2531,6 +2533,7 @@
     }
 
     .cmd-input {
+      min-width: 0;
       flex: 1;
       font-size: 15px;
       color: var(--ink-light);
@@ -2551,8 +2554,9 @@
     }
 
     .cmd-list {
-      max-height: 360px;
+      max-height: min(360px, 100dvh - 112px);
       overflow-y: auto;
+      overscroll-behavior: contain;
       padding: 8px;
       display: flex;
       flex-direction: column;
@@ -2571,7 +2575,10 @@
       transition: background-color 0.16s ease, color 0.16s ease;
     }
 
-    .cmd-item:hover,
+    .cmd-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
     .cmd-item.is-selected {
       background: rgba(255, 30, 66, 0.16);
       color: #ffffff;
@@ -2730,8 +2737,17 @@
       .nav-actions {
         gap: 6px;
       }
-      .cmd-trigger {
+      .cmd-trigger span, .cmd-input-row > span {
         display: none;
+      }
+      .cmd-trigger svg {
+        display: block;
+      }
+      .cmd-input {
+        font-size: 16px;
+      }
+      .cmd-input-row {
+        padding: 14px;
       }
       .sound-text {
         display: none;
@@ -2783,9 +2799,39 @@
       }
     }
 
+    @media (max-width: 360px) {
+      .brand > span:last-child { display: none; }
+      .navbar .pill-btn { padding: 9px 12px; }
+    }
+
+    .storage-notice:not(:empty) {
+      position: fixed;
+      z-index: 9700;
+      bottom: max(72px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100vw - 32px);
+      padding: 12px 18px;
+      border: 1px solid var(--crimson);
+      border-radius: 12px;
+      color: var(--ink-light);
+      background: var(--bg-void);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--crimson);
+      outline-offset: 3px;
+    }
+
     @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .hero-hint { visibility: hidden; }
+      .preloader, .floating-preview, .cursor-ring, .cursor-dot { display: none !important; }
       *, *::before, *::after {
-        animation-duration: 0.01ms !important;
+        animation: none !important;
         transition-duration: 0.01ms !important;
       }
     }
@@ -2817,7 +2863,7 @@
 
   <!-- Top Minimal Architectural Navbar -->
   <header class="navbar" id="navbar">
-    <a href="#hero" class="brand" data-cursor="TOP">
+    <a href="#hero" class="brand" aria-label="ShadowSky 首页" data-cursor="TOP">
       <span class="brand-emblem">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="8" />
@@ -2836,8 +2882,11 @@
     </nav>
 
     <div class="nav-actions">
-      <button type="button" class="pill-btn cmd-trigger" id="open-cmd-btn" data-cursor="CMD" title="打开快捷命令面板 (⌘K / Ctrl+K)">
+      <button type="button" class="pill-btn cmd-trigger" id="open-cmd-btn" aria-label="搜索文章和命令" aria-haspopup="dialog" data-cursor="CMD" title="打开快捷命令面板 (⌘K / Ctrl+K)">
         <span>⌘K</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+        </svg>
       </button>
       <button type="button" class="pill-btn" id="sound-toggle" data-cursor="AUDIO" aria-pressed="false" title="Toggle Web Audio Synth">
         <span id="sound-dot">♪</span>
@@ -3135,11 +3184,13 @@
     <div class="floating-preview-quote" id="floating-preview-quote"></div>
   </div>
 
+  <div class="storage-notice" id="storage-notice" role="alert"></div>
+
   <!-- Shared Backdrop -->
   <div class="drawer-backdrop" id="backdrop"></div>
 
   <!-- Slide-Over Article Reader Drawer -->
-  <aside class="reader-drawer" id="reader-drawer" role="dialog" aria-modal="true" aria-labelledby="reader-title">
+  <aside class="reader-drawer" id="reader-drawer" role="dialog" aria-modal="true" inert aria-labelledby="reader-title">
     <div class="reader-progress" id="reader-progress"></div>
     <div class="reader-topbar">
       <span class="reader-meta-pill" id="reader-topbar-meta">SHADOWSKY // ARCHIVE</span>
@@ -3181,17 +3232,18 @@
   </aside>
 
   <!-- Live Draft Composer Modal -->
-  <div class="modal" id="composer-modal" role="dialog" aria-modal="true" aria-labelledby="composer-heading">
+  <div class="modal" id="composer-modal" role="dialog" aria-modal="true" inert aria-labelledby="composer-heading">
     <div class="modal-card">
       <div class="modal-head">
         <div>
           <div class="eyebrow">NEW TRANSMISSION</div>
-          <h3 id="composer-heading" style="font-family: var(--font-display); font-size: 1.5rem; margin-top: 4px;">发布新文章到 ShadowSky</h3>
+          <h3 id="composer-heading" style="font-family: var(--font-display); font-size: 1.5rem; margin-top: 4px;">写入本机档案</h3>
         </div>
         <button type="button" class="text-link-btn" id="composer-close" data-cursor="CLOSE">× CLOSE</button>
       </div>
 
       <form class="modal-form" id="composer-form">
+        <p style="font-size:13px;color:var(--ink-muted)">文章仅保存在当前浏览器，其他访客看不到。保存后可在阅读页复制 JSON 备份。</p>
         <div class="dark-field">
           <label for="post-title-in">ARTICLE TITLE // 标题</label>
           <input type="text" id="post-title-in" class="dark-input" placeholder="例如：我们在群里搭了一个 404 宇宙电台" required />
@@ -3230,7 +3282,7 @@
 
         <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:4px;">
           <button type="button" class="text-link-btn" id="composer-cancel">CANCEL</button>
-          <button type="submit" class="btn-primary" data-cursor="PUBLISH">PUBLISH TO ARCHIVE ↗</button>
+          <button type="submit" class="btn-primary" data-cursor="SAVE">保存到本机 ↗</button>
         </div>
       </form>
     </div>
@@ -3245,14 +3297,14 @@
   </nav>
 
   <!-- Command Palette Modal (⌘K / Ctrl+K) -->
-  <div class="modal" id="cmd-modal" role="dialog" aria-modal="true" aria-labelledby="cmd-input">
+  <div class="modal" id="cmd-modal" role="dialog" aria-modal="true" inert aria-label="快捷命令">
     <div class="cmd-card">
       <div class="cmd-input-row">
         <span>⌘K //</span>
-        <input type="text" class="cmd-input" id="cmd-input" placeholder="搜索文章、切换图腾、筛选成员或执行操作..." autocomplete="off" />
+        <input type="text" class="cmd-input" id="cmd-input" role="combobox" aria-label="搜索命令和文章" aria-controls="cmd-list" aria-expanded="false" aria-autocomplete="list" placeholder="搜索文章、切换图腾、筛选成员或执行操作..." autocomplete="off" />
         <button type="button" class="cmd-esc" id="cmd-close">ESC</button>
       </div>
-      <div class="cmd-list" id="cmd-list"></div>
+      <div class="cmd-list" id="cmd-list" role="listbox" aria-label="匹配结果"></div>
     </div>
   </div>
 
@@ -3714,10 +3766,25 @@ tailscale serve https / http://localhost:8765
         }
       }
 
-      function saveJSON(key, val) {
+      const storageNotice = document.getElementById("storage-notice");
+      let noticeTimer;
+      function showNotice(message) {
+        clearTimeout(noticeTimer);
+        storageNotice.textContent = message;
+        noticeTimer = setTimeout(() => storageNotice.textContent = "", 6000);
+      }
+
+      // Keep both the rendered archive and the form intact on quota/permission errors.
+      function saveLocal(field, next) {
         try {
-          localStorage.setItem(key, JSON.stringify(val));
-        } catch { /* ignore quota issues */ }
+          localStorage.setItem(STORAGE_KEYS[field], JSON.stringify(next));
+        } catch {
+          showNotice("未能保存。请先复制输入内容，再检查浏览器的存储权限和可用空间。");
+          return false;
+        }
+        state[field] = next;
+        storageNotice.textContent = "";
+        return true;
       }
 
       const state = {
@@ -3941,6 +4008,40 @@ tailscale serve https / http://localhost:8765
       /* ============================================================
          5. PRELOADER & CLOCK TELEMETRY
          ============================================================ */
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      // One frame at a time per visible canvas. In reduced motion, keep a
+      // still frame and repaint only when the canvas needs to be resized.
+      function observeCanvas(section, resize, draw) {
+        let visible = false;
+        let frame = null;
+
+        function render(now) {
+          frame = null;
+          draw(now);
+          if (!reducedMotion.matches) frame = requestAnimationFrame(render);
+        }
+
+        function refresh() {
+          if (frame !== null) cancelAnimationFrame(frame);
+          frame = null;
+          if (visible && !document.hidden) frame = requestAnimationFrame(render);
+        }
+
+        const observer = new IntersectionObserver((entries) => {
+          visible = entries[entries.length - 1].isIntersecting;
+          refresh();
+        });
+        observer.observe(section);
+        const sizes = new ResizeObserver(() => {
+          resize();
+          refresh();
+        });
+        sizes.observe(section);
+        reducedMotion.addEventListener("change", refresh);
+        document.addEventListener("visibilitychange", refresh);
+      }
+
       const preloader = document.getElementById("preloader");
       const preloaderPct = document.getElementById("preloader-pct");
       const preloaderFill = document.getElementById("preloader-fill");
@@ -3950,7 +4051,9 @@ tailscale serve https / http://localhost:8765
         preloader.classList.add("is-done");
       }
 
-      if (preloader) {
+      if (reducedMotion.matches) {
+        finishPreloader();
+      } else if (preloader) {
         let pct = 0;
         const start = performance.now();
         const duration = 980;
@@ -3978,8 +4081,16 @@ tailscale serve https / http://localhost:8765
           clockEl.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} LOCAL`;
         }
       }
-      updateClock();
-      setInterval(updateClock, 1000);
+      let clockTimer;
+      function syncClock() {
+        clearInterval(clockTimer);
+        if (!document.hidden) {
+          updateClock();
+          clockTimer = setInterval(updateClock, 1000);
+        }
+      }
+      document.addEventListener("visibilitychange", syncClock);
+      syncClock();
 
       /* ============================================================
          6. CUSTOM DUAL-LAYER MAGNETIC CURSOR
@@ -3995,12 +4106,24 @@ tailscale serve https / http://localhost:8765
       }
 
       if (finePointer && dotEl && ringEl) {
-        document.body.classList.add("custom-cursor-ready");
+        let cursorFrame = null;
+        function syncCursor() {
+          document.body.classList.toggle("custom-cursor-ready", !reducedMotion.matches);
+          if (reducedMotion.matches) {
+            visible = false;
+            dotEl.style.opacity = ringEl.style.opacity = "0";
+            document.querySelectorAll("[data-magnetic], #totem-reticle").forEach(el => el.style.transform = "");
+          }
+        }
         let mx = -100, my = -100;
         let rx = -100, ry = -100;
         let visible = false;
+        syncCursor();
+        reducedMotion.addEventListener("change", syncCursor);
 
         window.addEventListener("mousemove", (e) => {
+          if (reducedMotion.matches) return;
+          if (cursorFrame === null) cursorFrame = requestAnimationFrame(renderCursor);
           mx = e.clientX;
           my = e.clientY;
           if (!visible) {
@@ -4030,16 +4153,20 @@ tailscale serve https / http://localhost:8765
         });
 
         function renderCursor() {
+          cursorFrame = null;
+          if (!visible || reducedMotion.matches) return;
           rx += (mx - rx) * 0.18;
           ry += (my - ry) * 0.18;
           ringEl.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
-          requestAnimationFrame(renderCursor);
+          if (Math.abs(mx - rx) + Math.abs(my - ry) > 0.1) {
+            cursorFrame = requestAnimationFrame(renderCursor);
+          }
         }
-        requestAnimationFrame(renderCursor);
 
         /* Magnetic Buttons */
         document.querySelectorAll("[data-magnetic]").forEach((el) => {
           el.addEventListener("mousemove", (e) => {
+            if (reducedMotion.matches) return;
             const rect = el.getBoundingClientRect();
             const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.28;
             const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.28;
@@ -4061,7 +4188,6 @@ tailscale serve https / http://localhost:8765
       if (vortexCanvas && heroSection) {
         const ctx = vortexCanvas.getContext("2d");
         let vw = 0, vh = 0, dpr = 1;
-        let isVortexVisible = true;
         let targetOffsetX = 0, targetOffsetY = 0;
         let offsetX = 0, offsetY = 0;
         let pulseWave = 0;
@@ -4084,9 +4210,6 @@ tailscale serve https / http://localhost:8765
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
 
-        resizeVortex();
-        window.addEventListener("resize", resizeVortex);
-
         heroSection.addEventListener("mousemove", (e) => {
           const rect = heroSection.getBoundingClientRect();
           const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -4101,21 +4224,19 @@ tailscale serve https / http://localhost:8765
           playTone(120, 0.28, "sine", 0.05);
         });
 
-        const vortexObs = new IntersectionObserver((entries) => {
-          isVortexVisible = entries[0].isIntersecting;
-        }, { threshold: 0.02 });
-        vortexObs.observe(heroSection);
-
         let lastTime = performance.now();
         let frameCount = 0;
         let fpsTimer = lastTime;
 
         function drawVortex(now) {
-          requestAnimationFrame(drawVortex);
-          if (!isVortexVisible) return;
-
+          if (now - lastTime > 500) {
+            frameCount = 0;
+            fpsTimer = now;
+          }
           frameCount++;
-          if (now - fpsTimer > 800 && heroFpsEl) {
+          if (reducedMotion.matches && heroFpsEl) {
+            heroFpsEl.textContent = "STILL · VORTEX";
+          } else if (now - fpsTimer > 800 && heroFpsEl) {
             const fps = Math.round((frameCount * 1000) / (now - fpsTimer));
             heroFpsEl.textContent = `${fps} FPS · VORTEX`;
             frameCount = 0;
@@ -4263,7 +4384,7 @@ tailscale serve https / http://localhost:8765
           ctx.stroke();
         }
 
-        requestAnimationFrame(drawVortex);
+        observeCanvas(heroSection, resizeVortex, drawVortex);
       }
 
       /* ============================================================
@@ -4391,6 +4512,7 @@ tailscale serve https / http://localhost:8765
       if (totemReticle) {
         totemReticle.addEventListener("click", triggerShatter);
         totemReticle.addEventListener("mousemove", (e) => {
+          if (reducedMotion.matches) return;
           const r = totemReticle.getBoundingClientRect();
           const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
           const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
@@ -4431,14 +4553,14 @@ tailscale serve https / http://localhost:8765
       });
 
       document.getElementById("hero-morph-jump")?.addEventListener("click", () => {
-        document.getElementById("totem")?.scrollIntoView({ behavior: "smooth" });
+        document.getElementById("totem")?.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
         setTimeout(triggerShatter, 420);
       });
 
       document.getElementById("filter-realm-btn")?.addEventListener("click", () => {
         const realmCat = TOTEMS[state.activeTotem]?.cat || "ALL";
         setCategoryFilter(realmCat);
-        document.getElementById("chronicles")?.scrollIntoView({ behavior: "smooth" });
+        document.getElementById("chronicles")?.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
       });
 
       /* ============================================================
@@ -4489,6 +4611,7 @@ tailscale serve https / http://localhost:8765
       }
 
       function renderChronicles() {
+        hidePreview();
         renderAuthorChip();
         const filtered = getFilteredPosts();
         if (postCounter) {
@@ -4504,7 +4627,7 @@ tailscale serve https / http://localhost:8765
           } else {
             featuredBento.style.display = "grid";
             featuredBento.innerHTML = picks.map((p) => `
-              <article class="bento-card" data-open-post="${escapeHTML(p.id)}" data-cursor="READ">
+              <article class="bento-card" tabindex="0" role="button" aria-haspopup="dialog" data-open-post="${escapeHTML(p.id)}" data-cursor="READ">
                 <div class="bento-cover">
                   ${generatePostCoverSVG(p)}
                   <span class="bento-badge">${escapeHTML(p.cat)}</span>
@@ -4536,7 +4659,7 @@ tailscale serve https / http://localhost:8765
             archiveList.innerHTML = `<div class="empty-state">没有找到匹配的群聊档案 · TRY CLEARING FILTERS OR SEARCH</div>`;
           } else {
             archiveList.innerHTML = filtered.map((p, idx) => `
-              <div class="archive-row" data-open-post="${escapeHTML(p.id)}" data-cursor="READ">
+              <div class="archive-row" tabindex="0" role="button" aria-haspopup="dialog" data-open-post="${escapeHTML(p.id)}" data-cursor="READ">
                 <span class="row-index">${String(idx + 1).padStart(2, "0")}</span>
                 <div class="row-main">
                   <div class="row-title">${escapeHTML(p.title)}</div>
@@ -4586,33 +4709,52 @@ tailscale serve https / http://localhost:8765
       /* Floating Damped Preview Card on Archive Row Hover */
       let fpTargetX = 0, fpTargetY = 0, fpX = 0, fpY = 0, fpActive = false;
 
-      if (finePointer && floatingPreview) {
-        function animateFloatingPreview() {
-          if (fpActive) {
-            const vx = fpTargetX - fpX;
-            fpX += vx * 0.16;
-            fpY += (fpTargetY - fpY) * 0.16;
-            const rot = Math.max(-6, Math.min(6, vx * 0.1));
-            const left = Math.max(16, Math.min(window.innerWidth - 304, fpX + 36));
-            const top = Math.max(76, Math.min(window.innerHeight - 238, fpY - 88));
-            floatingPreview.style.transform = `translate3d(${left}px, ${top}px, 0) rotate(${rot.toFixed(2)}deg)`;
-          }
-          requestAnimationFrame(animateFloatingPreview);
-        }
-        requestAnimationFrame(animateFloatingPreview);
+      let previewFrame = null;
+
+      function hidePreview() {
+        fpActive = false;
+        floatingPreview?.classList.remove("is-visible");
       }
+
+      function queuePreview() {
+        if (previewFrame === null) previewFrame = requestAnimationFrame(animateFloatingPreview);
+      }
+
+      function animateFloatingPreview() {
+        previewFrame = null;
+        if (!fpActive || reducedMotion.matches) return;
+        const vx = fpTargetX - fpX;
+        const vy = fpTargetY - fpY;
+        fpX += vx * 0.16;
+        fpY += vy * 0.16;
+        const moving = Math.abs(vx) + Math.abs(vy) > 0.1;
+        const rot = moving ? Math.max(-6, Math.min(6, vx * 0.1)) : 0;
+        const left = Math.max(16, Math.min(window.innerWidth - 304, fpX + 36));
+        const top = Math.max(76, Math.min(window.innerHeight - 238, fpY - 88));
+        floatingPreview.style.transform = `translate3d(${left}px, ${top}px, 0) rotate(${rot.toFixed(2)}deg)`;
+        if (moving) queuePreview();
+      }
+      reducedMotion.addEventListener("change", hidePreview);
 
       function bindPostOpenTriggers() {
         document.querySelectorAll("[data-open-post]").forEach((el) => {
           el.addEventListener("click", () => {
+            el.focus({ preventScroll: true });
             openReader(el.dataset.openPost);
+          });
+          el.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              if (!event.repeat) el.click();
+            }
           });
 
           if (finePointer && el.classList.contains("archive-row") && floatingPreview) {
             el.addEventListener("mouseenter", (e) => {
               const post = state.posts.find((p) => p.id === el.dataset.openPost);
-              if (!post) return;
+              if (!post || reducedMotion.matches) return;
               fpActive = true;
+              queuePreview();
               fpTargetX = fpX = e.clientX;
               fpTargetY = fpY = e.clientY;
               floatingPreviewArt.innerHTML = generatePostCoverSVG(post);
@@ -4622,11 +4764,9 @@ tailscale serve https / http://localhost:8765
             el.addEventListener("mousemove", (e) => {
               fpTargetX = e.clientX;
               fpTargetY = e.clientY;
+              if (fpActive) queuePreview();
             });
-            el.addEventListener("mouseleave", () => {
-              fpActive = false;
-              floatingPreview.classList.remove("is-visible");
-            });
+            el.addEventListener("mouseleave", hidePreview);
           }
         });
       }
@@ -4640,7 +4780,6 @@ tailscale serve https / http://localhost:8765
       if (wavesCanvas && signalSection) {
         const wCtx = wavesCanvas.getContext("2d");
         let ww = 0, wh = 0, wDpr = 1;
-        let wavesVisible = false;
         const linesCount = 36;
         const ptsPerLine = 48;
         const grid = [];
@@ -4668,8 +4807,6 @@ tailscale serve https / http://localhost:8765
         }
 
         initWavesGrid();
-        resizeWaves();
-        window.addEventListener("resize", resizeWaves);
 
         signalSection.addEventListener("mousemove", (e) => {
           const r = signalSection.getBoundingClientRect();
@@ -4689,6 +4826,7 @@ tailscale serve https / http://localhost:8765
         signalSection.addEventListener("click", (e) => {
           if (e.target.closest("input, button, form")) return;
           const r = signalSection.getBoundingClientRect();
+          if (reducedMotion.matches) return;
           ripples.push({
             x: e.clientX - r.left,
             y: e.clientY - r.top,
@@ -4698,15 +4836,7 @@ tailscale serve https / http://localhost:8765
           playTone(320, 0.16, "triangle", 0.03);
         });
 
-        const wavesObs = new IntersectionObserver((entries) => {
-          wavesVisible = entries[0].isIntersecting;
-        }, { threshold: 0.02 });
-        wavesObs.observe(signalSection);
-
         function drawWaves(now) {
-          requestAnimationFrame(drawWaves);
-          if (!wavesVisible) return;
-
           wCtx.clearRect(0, 0, ww, wh);
           const t = now * 0.0011;
 
@@ -4785,7 +4915,7 @@ tailscale serve https / http://localhost:8765
           pointer.vx *= 0.85;
           pointer.vy *= 0.85;
         }
-        requestAnimationFrame(drawWaves);
+        observeCanvas(signalSection, resizeWaves, drawWaves);
       }
 
       /* Marquee & Signal Log Rendering */
@@ -4831,8 +4961,7 @@ tailscale serve https / http://localhost:8765
 
         const now = new Date();
         const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-        state.signals.unshift({ time, handle, msg });
-        saveJSON(STORAGE_KEYS.signals, state.signals);
+        if (!saveLocal("signals", [{ time, handle, msg }, ...state.signals])) return;
         msgIn.value = "";
         renderSignals();
         playTone(660, 0.12, "sine", 0.04);
@@ -4875,7 +5004,7 @@ tailscale serve https / http://localhost:8765
           card.addEventListener("click", () => {
             state.filterAuthor = card.dataset.crewFilter;
             setCategoryFilter("ALL");
-            document.getElementById("chronicles")?.scrollIntoView({ behavior: "smooth" });
+            document.getElementById("chronicles")?.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
           });
         });
       }
@@ -4982,10 +5111,7 @@ tailscale serve https / http://localhost:8765
         const post = state.posts[idx];
         state.openPostId = postId;
         resetCursorLabel();
-        if (floatingPreview) {
-          fpActive = false;
-          floatingPreview.classList.remove("is-visible");
-        }
+        hidePreview();
         try {
           history.replaceState(null, "", `#post=${encodeURIComponent(postId)}`);
         } catch { /* ignore */ }
@@ -5037,9 +5163,7 @@ tailscale serve https / http://localhost:8765
         readerScroll.scrollTop = 0;
         readerProgress.style.width = "0%";
 
-        backdrop.classList.add("is-open");
-        readerDrawer.classList.add("is-open");
-        document.body.style.overflow = "hidden";
+        showOverlay(readerDrawer, document.getElementById("reader-close"));
         playTone(440, 0.08, "triangle", 0.025);
       }
 
@@ -5049,13 +5173,39 @@ tailscale serve https / http://localhost:8765
       let cmdItems = [];
       let cmdSelectedIdx = 0;
 
+      const pageRegions = document.querySelectorAll("body > header, body > main, .telemetry-rail, .mobile-dock");
+      let activeOverlay = null;
+      let returnFocus = null;
+
+      function showOverlay(dialog, initialFocus) {
+        if (!activeOverlay) returnFocus = document.activeElement;
+        activeOverlay = dialog;
+        pageRegions.forEach(region => region.inert = true);
+        backdrop.classList.add("is-open");
+        dialog.inert = false;
+        dialog.classList.add("is-open");
+        document.body.style.overflow = "hidden";
+        initialFocus.focus({ preventScroll: true });
+      }
+
       function closeOverlays() {
+        if (!activeOverlay) return;
         const hadPost = Boolean(state.openPostId);
-        readerDrawer.classList.remove("is-open");
-        composerModal.classList.remove("is-open");
-        cmdModal?.classList.remove("is-open");
+        activeOverlay.classList.remove("is-open");
+        activeOverlay.inert = true;
+        activeOverlay = null;
+        cmdInput.setAttribute("aria-expanded", "false");
         backdrop.classList.remove("is-open");
         document.body.style.overflow = "";
+        pageRegions.forEach(region => region.inert = false);
+        // Liking a post rebuilds the cards while the reader is open.
+        if (returnFocus?.dataset.openPost && !returnFocus.isConnected) {
+          const list = returnFocus.classList.contains("archive-row") ? archiveList : featuredBento;
+          const postId = returnFocus.dataset.openPost;
+          returnFocus = [...list.querySelectorAll("[data-open-post]")].find(el => el.dataset.openPost === postId);
+        }
+        returnFocus?.focus({ preventScroll: true });
+        returnFocus = null;
         state.openPostId = null;
         resetCursorLabel();
         if (hadPost && window.location.hash.startsWith("#post=")) {
@@ -5068,6 +5218,10 @@ tailscale serve https / http://localhost:8765
       document.getElementById("reader-share")?.addEventListener("click", async (e) => {
         if (!state.openPostId) return;
         const btn = e.currentTarget;
+        if (!DEFAULT_POSTS.some(post => post.id === state.openPostId)) {
+          showNotice("这篇文章只保存在本机。请用 JSON 按钮复制文章内容。");
+          return;
+        }
         const url = `${window.location.origin}${window.location.pathname}#post=${encodeURIComponent(state.openPostId)}`;
         try {
           await navigator.clipboard.writeText(url);
@@ -5087,7 +5241,7 @@ tailscale serve https / http://localhost:8765
           await navigator.clipboard.writeText(JSON.stringify(post, null, 2));
           btn.textContent = "JSON COPIED ✓";
         } catch {
-          btn.textContent = "READY";
+          showNotice("复制失败，请允许浏览器访问剪贴板后重试。");
         }
         setTimeout(() => (btn.textContent = "JSON"), 1600);
       });
@@ -5124,7 +5278,7 @@ tailscale serve https / http://localhost:8765
             badge: "TOTEM",
             run: () => {
               applyTotem(t.key);
-              document.getElementById("totem")?.scrollIntoView({ behavior: "smooth" });
+              document.getElementById("totem")?.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
             }
           });
         });
@@ -5136,19 +5290,15 @@ tailscale serve https / http://localhost:8765
             run: () => {
               state.filterAuthor = m.name;
               setCategoryFilter("ALL");
-              document.getElementById("chronicles")?.scrollIntoView({ behavior: "smooth" });
+              document.getElementById("chronicles")?.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
             }
           });
         });
         list.push({
-          title: "New Post / 发布新文章 (+ 投稿)",
+          title: "New Post / 新文章存到本机 (+ 投稿)",
           sub: "Open live post composer modal",
           badge: "ACTION",
-          run: () => {
-            backdrop.classList.add("is-open");
-            composerModal.classList.add("is-open");
-            document.body.style.overflow = "hidden";
-          }
+          run: openComposer
         });
         list.push({
           title: state.soundOn ? "Mute Web Audio Synth (SOUND: OFF)" : "Enable Web Audio Synth (SOUND: ON)",
@@ -5166,14 +5316,15 @@ tailscale serve https / http://localhost:8765
         cmdItems = q
           ? catalog.filter((it) => `${it.title} ${it.sub} ${it.badge}`.toLowerCase().includes(q))
           : catalog;
-        if (cmdSelectedIdx >= cmdItems.length) cmdSelectedIdx = Math.max(0, cmdItems.length - 1);
+        cmdList.scrollTop = 0;
+        cmdInput.removeAttribute("aria-activedescendant");
 
         if (cmdItems.length === 0) {
           cmdList.innerHTML = `<div style="padding:20px;text-align:center;font-family:var(--font-mono);font-size:12px;color:var(--ink-muted);">NO MATCHING COMMAND OR POST</div>`;
           return;
         }
         cmdList.innerHTML = cmdItems.map((it, idx) => `
-          <button type="button" class="cmd-item ${idx === cmdSelectedIdx ? "is-selected" : ""}" data-cmd-idx="${idx}">
+          <button type="button" class="cmd-item" role="option" tabindex="-1" aria-selected="false" id="cmd-option-${idx}" data-cmd-idx="${idx}">
             <div class="cmd-item-main">
               <span class="cmd-item-title">${escapeHTML(it.title)}</span>
               <span class="cmd-item-sub">${escapeHTML(it.sub)}</span>
@@ -5182,6 +5333,7 @@ tailscale serve https / http://localhost:8765
           </button>
         `).join("");
 
+        selectCommand(0);
         cmdList.querySelectorAll("[data-cmd-idx]").forEach((btn) => {
           btn.addEventListener("click", () => {
             const idx = Number(btn.dataset.cmdIdx);
@@ -5192,26 +5344,44 @@ tailscale serve https / http://localhost:8765
         });
       }
 
+      function selectCommand(index) {
+        if (!cmdItems.length) return;
+        const previous = cmdList.children[cmdSelectedIdx];
+        previous?.classList.remove("is-selected");
+        previous?.setAttribute("aria-selected", "false");
+        cmdSelectedIdx = Math.max(0, Math.min(index, cmdItems.length - 1));
+        const next = cmdList.children[cmdSelectedIdx];
+        next.classList.add("is-selected");
+        next.setAttribute("aria-selected", "true");
+        cmdInput.setAttribute("aria-activedescendant", next.id);
+        next.scrollIntoView({ block: "nearest", behavior: "instant" });
+      }
+
       function openCmdPalette() {
         closeOverlays();
         resetCursorLabel();
-        if (cmdInput) cmdInput.value = "";
-        cmdSelectedIdx = 0;
+        cmdInput.value = "";
+        cmdInput.setAttribute("aria-expanded", "true");
+        showOverlay(cmdModal, cmdInput);
         renderCmdList();
-        backdrop.classList.add("is-open");
-        cmdModal?.classList.add("is-open");
-        document.body.style.overflow = "hidden";
-        setTimeout(() => cmdInput?.focus(), 40);
       }
 
       document.getElementById("open-cmd-btn")?.addEventListener("click", openCmdPalette);
       document.getElementById("cmd-close")?.addEventListener("click", closeOverlays);
-      cmdInput?.addEventListener("input", () => {
-        cmdSelectedIdx = 0;
-        renderCmdList();
-      });
+      cmdInput.addEventListener("input", renderCmdList);
 
       document.addEventListener("keydown", (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (activeOverlay && e.key === "Tab") {
+          const controls = [...activeOverlay.querySelectorAll("button, input, textarea, select, a[href]")]
+            .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+          const first = controls[0], last = controls[controls.length - 1];
+          if (e.shiftKey ? document.activeElement === first : document.activeElement === last) {
+            e.preventDefault();
+            (e.shiftKey ? last : first).focus();
+          }
+          return;
+        }
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
           e.preventDefault();
           if (cmdModal?.classList.contains("is-open")) closeOverlays();
@@ -5222,15 +5392,10 @@ tailscale serve https / http://localhost:8765
           closeOverlays();
           return;
         }
-        if (cmdModal?.classList.contains("is-open")) {
-          if (e.key === "ArrowDown") {
+        if (activeOverlay === cmdModal && e.target === cmdInput) {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
-            cmdSelectedIdx = Math.min(cmdItems.length - 1, cmdSelectedIdx + 1);
-            renderCmdList();
-          } else if (e.key === "ArrowUp") {
-            e.preventDefault();
-            cmdSelectedIdx = Math.max(0, cmdSelectedIdx - 1);
-            renderCmdList();
+            selectCommand(cmdSelectedIdx + (e.key === "ArrowDown" ? 1 : -1));
           } else if (e.key === "Enter" && cmdItems[cmdSelectedIdx]) {
             e.preventDefault();
             const chosen = cmdItems[cmdSelectedIdx];
@@ -5243,8 +5408,8 @@ tailscale serve https / http://localhost:8765
       /* Resonance Like + Particle Burst */
       document.getElementById("like-btn")?.addEventListener("click", (e) => {
         if (!state.openPostId) return;
-        state.likes[state.openPostId] = (state.likes[state.openPostId] || 0) + 1;
-        saveJSON(STORAGE_KEYS.likes, state.likes);
+        const count = (state.likes[state.openPostId] || 0) + 1;
+        if (!saveLocal("likes", { ...state.likes, [state.openPostId]: count })) return;
 
         const post = state.posts.find((p) => p.id === state.openPostId);
         if (post) {
@@ -5253,6 +5418,7 @@ tailscale serve https / http://localhost:8765
         renderChronicles();
         playTone(740, 0.14, "sine", 0.045);
 
+        if (reducedMotion.matches) return;
         const rect = e.currentTarget.getBoundingClientRect();
         const ox = rect.left + rect.width / 2;
         const oy = rect.top + rect.height / 2;
@@ -5285,9 +5451,8 @@ tailscale serve https / http://localhost:8765
 
         const now = new Date();
         const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-        if (!state.comments[state.openPostId]) state.comments[state.openPostId] = [];
-        state.comments[state.openPostId].push({ author, time, text });
-        saveJSON(STORAGE_KEYS.comments, state.comments);
+        const comments = [...(state.comments[state.openPostId] || []), { author, time, text }];
+        if (!saveLocal("comments", { ...state.comments, [state.openPostId]: comments })) return;
         document.getElementById("comment-text").value = "";
         renderComments(state.openPostId);
         playTone(580, 0.1, "sine", 0.03);
@@ -5299,12 +5464,11 @@ tailscale serve https / http://localhost:8765
         authorSelect.innerHTML = CREW.map((c) => `<option value="${escapeHTML(c.name)}">${escapeHTML(c.name)} · ${escapeHTML(c.role.split("·")[0].trim())}</option>`).join("");
       }
 
-      document.getElementById("open-composer")?.addEventListener("click", () => {
+      function openComposer() {
         closeOverlays();
-        backdrop.classList.add("is-open");
-        composerModal.classList.add("is-open");
-        document.body.style.overflow = "hidden";
-      });
+        showOverlay(composerModal, document.getElementById("post-title-in"));
+      }
+      document.getElementById("open-composer")?.addEventListener("click", openComposer);
 
       document.getElementById("composer-close")?.addEventListener("click", closeOverlays);
       document.getElementById("composer-cancel")?.addEventListener("click", closeOverlays);
@@ -5340,13 +5504,15 @@ tailscale serve https / http://localhost:8765
           body
         };
 
-        state.posts.unshift(newPost);
-        saveJSON(STORAGE_KEYS.posts, state.posts);
+        if (!saveLocal("posts", [newPost, ...state.posts])) return;
+        state.filterAuthor = null;
+        state.searchQuery = "";
+        if (searchInput) searchInput.value = "";
         e.target.reset();
         closeOverlays();
         setCategoryFilter("ALL");
         renderCrew();
-        document.getElementById("chronicles")?.scrollIntoView({ behavior: "smooth" });
+        document.getElementById("chronicles")?.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
         playMorphChord();
       });
 
@@ -5365,7 +5531,13 @@ tailscale serve https / http://localhost:8765
       });
 
       document.getElementById("reset-demo-btn")?.addEventListener("click", () => {
-        Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
+        if (!window.confirm("清除当前浏览器中保存的投稿、评论、点赞和信号？此操作无法撤销。")) return;
+        try {
+          Object.values(STORAGE_KEYS).forEach(key => localStorage.removeItem(key));
+        } catch {
+          showNotice("未能清除本机数据，请检查浏览器的存储权限。");
+          return;
+        }
         state.posts = structuredClone(DEFAULT_POSTS);
         state.likes = {};
         state.comments = {};
@@ -5392,7 +5564,7 @@ tailscale serve https / http://localhost:8765
       railDots.forEach((dot) => {
         dot.addEventListener("click", () => {
           const target = document.querySelector(dot.dataset.jump);
-          target?.scrollIntoView({ behavior: "smooth" });
+          target?.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth" });
         });
       });
 
@@ -5448,8 +5620,8 @@ tailscale serve https / http://localhost:8765
 
       /* Auto-open deep-linked article if URL contains #post=<id> */
       if (window.location.hash.startsWith("#post=")) {
-        const linkedId = decodeURIComponent(window.location.hash.slice(6));
-        setTimeout(() => openReader(linkedId), 260);
+        const linkedId = new URLSearchParams(window.location.hash.slice(1)).get("post");
+        if (linkedId) openReader(linkedId);
       }
 
       /* Non-blocking Typography Upgrade (never delays initial load) */

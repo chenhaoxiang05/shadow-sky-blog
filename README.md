@@ -2,7 +2,7 @@
 
 ShadowSky 群聊共同博客的全新纯静态重构版本。零构建依赖、零外部框架、全交互式单页档案站，可直接部署至 GitHub Pages。
 
-- **在线地址（部署后）**：`https://chenhaoxiang05.github.io/shadow-sky-blog/`
+- [打开暗影苍穹](https://chenhaoxiang05.github.io/shadow-sky-blog/)
 - **仓库地址**：`https://github.com/chenhaoxiang05/shadow-sky-blog`
 
 ---
@@ -28,11 +28,22 @@ python3 -m http.server 8765
 3. **`DEFAULT_SIGNALS` & `MARQUEE_PHRASES_1 / 2`**：替换「夜间信号壁」的初始群聊短讯与跑马灯语录。
 
 > 提示：
-> - 支持 **`⌘K` / `Ctrl+K`** 快捷命令面板搜索文章、切换图腾领域或筛选群友。
-> - 阅读文章时会自动生成 `#post=<id>` 直达链接，右上角支持 **`SHARE ↗`** 复制分享链接与 **`JSON`** 导出结构化文章对象。
+> - 按 **`⌘K` / `Ctrl+K`** 或点手机顶部的搜索图标打开命令面板。用方向键选中结果，回车执行，Esc 返回。
+> - 阅读内置文章时，右上角的 **`SHARE ↗`** 会复制直达链接。本机投稿只能在当前浏览器打开，可用 **`JSON`** 复制内容备份。
 > - 页面内置的「+ 投稿 / WRITE」、点赞共鸣、评论区及夜间信号发射功能默认保存在访问者的浏览器 `localStorage` 中；如需让所有访客看到新文章，直接把导出或编写的文章写进 `DEFAULT_POSTS` 并推送到 `main` 分支即可。
 
 ---
+
+## 交互回归测试
+
+页面本身无需安装依赖。可在独立 Python 环境安装 Playwright，运行桌面和手机视口测试。
+测试使用临时浏览器数据，覆盖键盘选文、弹窗焦点、减少动态效果和存储失败后的投稿重试。
+
+```bash
+python -m pip install playwright
+python -m playwright install chromium
+python .github/tests/blog_smoke.py
+```
 
 ## GitHub Pages 部署说明
 
